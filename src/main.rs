@@ -1,38 +1,53 @@
 use dioxus::prelude::*;
-
-const FAVICON: Asset = asset!("/assets/favicon.ico");
-const MAIN_CSS: Asset = asset!("/assets/main.css");
-const HEADER_SVG: Asset = asset!("/assets/header.svg");
-const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
+use gloo_timers::future::TimeoutFuture;
 
 fn main() {
-    dioxus::launch(App);
+    launch(app);
 }
 
-#[component]
-fn App() -> Element {
+fn app() -> Element {
     rsx! {
-        document::Link { rel: "icon", href: FAVICON }
-        document::Link { rel: "stylesheet", href: MAIN_CSS } document::Link { rel: "stylesheet", href: TAILWIND_CSS }
-        Hero {}
+        div { style: "font-family: sans-serif; padding: 20px;",
+            h1 { "Suspense Demo" }
 
+            SuspenseBoundary {
+                fallback: |_| rsx! {
+                    div { style: "padding: 20px; color: red;", "Loading user profiles..." }
+                },
+
+                UserProfile { name: "Ada", delay_ms: 500 }
+            }
+
+            SuspenseBoundary {
+                fallback: |_| rsx! {
+                    div { style: "padding: 20px; color: green;", "Loading user profiles..." }
+                },
+
+                UserProfile { name: "Linus", delay_ms: 1500 }
+            
+            }
+
+            SuspenseBoundary {
+                fallback: |_| rsx! {
+                    div { style: "padding: 20px; color: orange;", "Loading user profiles..." }
+                },
+
+                UserProfile { name: "Grace", delay_ms: 2500 }
+            
+            }
+        }
     }
 }
 
 #[component]
-pub fn Hero() -> Element {
+fn UserProfile(name: &'static str, delay_ms: u32) -> Element {
+    let user = use_resource(move || async move {
+        TimeoutFuture::new(delay_ms).await;
+        format!("User {name} loaded after {delay_ms}ms")
+    })
+    .suspend()?; // suspends until ready
+
     rsx! {
-        div {
-            id: "hero",
-            img { src: HEADER_SVG, id: "header" }
-            div { id: "links",
-                a { href: "https://dioxuslabs.com/learn/0.7/", "📚 Learn Dioxus" }
-                a { href: "https://dioxuslabs.com/awesome", "🚀 Awesome Dioxus" }
-                a { href: "https://github.com/dioxus-community/", "📡 Community Libraries" }
-                a { href: "https://github.com/DioxusLabs/sdk", "⚙️ Dioxus Development Kit" }
-                a { href: "https://marketplace.visualstudio.com/items?itemName=DioxusLabs.dioxus", "💫 VSCode Extension" }
-                a { href: "https://discord.gg/XgGxMSkvUM", "👋 Community Discord" }
-            }
-        }
+        div { style: "padding: 10px; border: 3px solid #f00; margin-bottom: 8px;", "{user.read()}" }
     }
 }
